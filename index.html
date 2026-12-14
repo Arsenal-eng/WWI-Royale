@@ -157,9 +157,9 @@ const bullets=Array.from({length:bulletCapacity},()=>({active:false,pos:new THRE
 function hideInstance(mesh,i){dummy.position.set(0,-1000,0);dummy.scale.setScalar(0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}
 for(let i=0;i<bulletCapacity;i++)hideInstance(bulletMesh,i);
 for(let i=0;i<180;i++)hideInstance(flashMesh,i);
-function spawnBullet(from,to,target,damageValue=1){
+function spawnBullet(from,to,target,damageValue=1,playerShot=false){
  const b=bullets.find(v=>!v.active);if(!b)return;
- b.active=true;b.pos.copy(from);b.target=target;b.damage=damageValue;b.life=1.5;
+ b.active=true;b.pos.copy(from);b.target=target;b.damage=damageValue;b.playerShot=playerShot;b.life=1.5;
  const d=new THREE.Vector3().subVectors(to,from);const len=d.length();b.vel.copy(d.normalize()).multiplyScalar(52+Math.random()*12);b.life=Math.min(1.5,len/52+.12);
 }
 function muzzlePosition(s){
@@ -234,7 +234,7 @@ function updateBattle(dt,now){
  for(const b of bullets){if(!b.active)continue;b.pos.addScaledVector(b.vel,dt);b.life-=dt;
   if(b.life<=0){b.active=false;continue}
   if(b.target==='player'&&b.pos.distanceTo(camera.position)<.65){if(locked&&!dead)damage(b.damage);b.active=false}
-  else if(b.target&&b.target!=='player'&&b.target.alive&&b.pos.distanceTo(new THREE.Vector3(b.target.x,1.05,b.target.z))<.65){b.target.hp-=b.damage;if(b.target.hp<=0)b.target.alive=false;b.active=false}
+  else if(b.target&&b.target!=='player'&&b.target.alive&&b.pos.distanceTo(new THREE.Vector3(b.target.x,1.05,b.target.z))<.65){b.target.hp-=b.damage;if(b.target.hp<=0){b.target.alive=false;if(b.playerShot)toast('ВРАГ УСТРАНЁН')}else if(b.playerShot)toast('ПОПАДАНИЕ');b.active=false}
  }
  for(let i=0;i<bullets.length;i++){const b=bullets[i];if(!b.active){hideInstance(bulletMesh,i);continue}dummy.position.copy(b.pos);dummy.scale.set(.12,.12,.65);dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),b.vel.clone().normalize());dummy.updateMatrix();bulletMesh.setMatrixAt(i,dummy.matrix)}
  bulletMesh.instanceMatrix.needsUpdate=true;
@@ -302,7 +302,7 @@ const hpEl=document.querySelector('#hp'),fill=document.querySelector('#fill'),am
 function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;setTimeout(()=>toastEl.style.opacity=0,1200)}
 function updateHud(){hpEl.textContent=hp;fill.style.width=hp+'%';ammoEl.textContent=ammo;reserveEl.textContent=reserve}
 function damage(n){hp=Math.max(0,hp-n);updateHud();const d=document.querySelector('#damage');d.style.opacity=.32;setTimeout(()=>d.style.opacity=0,130);if(!hp){dead=true;document.querySelector('#start').style.display='grid';document.querySelector('.panel').innerHTML='<h1>YOU ARE WOUNDED</h1><div class="sub">ALSACE · 1915</div><p>Санитары унесли вас с передовой. Война продолжается.</p><button onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>'}}
-function shoot(){if(!locked||dead||reloading||shotCooldown>0)return;if(ammo<=0){toast('ПЕРЕЗАРЯДИТЕ ВИНТОВКУ');return}ammo--;shotCooldown=.48;updateHud();rifleKick=1;playerFlash=.075;const origin=camera.position.clone(),dir=new THREE.Vector3();camera.getWorldDirection(dir);let best=null,bestT=90;for(const s of battleSoldiers){if(!s.alive||s.side!=='german')continue;const center=new THREE.Vector3(s.x,1.12,s.z);const rel=center.sub(origin);const t=rel.dot(dir);if(t>0&&t<bestT){const miss=rel.addScaledVector(dir,-t).length();if(miss<.62){best=s;bestT=t}}}const muzzle=origin.clone().addScaledVector(dir,.85).add(new THREE.Vector3(.18,-.16,0));const aim=best?new THREE.Vector3(best.x,1.1,best.z):origin.clone().addScaledVector(dir,70);spawnBullet(muzzle,aim,best,1);if(best){best.hp--;if(best.hp<=0){best.alive=false;toast('ВРАГ УСТРАНЁН')}else toast('ПОПАДАНИЕ')}}
+function shoot(){if(!locked||dead||reloading||shotCooldown>0)return;if(ammo<=0){toast('ПЕРЕЗАРЯДИТЕ ВИНТОВКУ');return}ammo--;shotCooldown=.48;updateHud();rifleKick=1;playerFlash=.075;const origin=camera.position.clone(),dir=new THREE.Vector3();camera.getWorldDirection(dir);let best=null,bestT=90;for(const s of battleSoldiers){if(!s.alive||s.side!=='german')continue;const center=new THREE.Vector3(s.x,1.12,s.z);const rel=center.sub(origin);const t=rel.dot(dir);if(t>0&&t<bestT){const miss=rel.addScaledVector(dir,-t).length();if(miss<.62){best=s;bestT=t}}}const muzzle=origin.clone().addScaledVector(dir,.85).add(new THREE.Vector3(.18,-.16,0));const aim=best?new THREE.Vector3(best.x,1.1,best.z):origin.clone().addScaledVector(dir,70);spawnBullet(muzzle,aim,best,1,true)}
 function reload(){if(reloading||ammo===10||reserve<=0||dead)return;reloading=true;reloadMotion=1;toast('ПЕРЕЗАРЯДКА...');setTimeout(()=>{let n=Math.min(10-ammo,reserve);ammo+=n;reserve-=n;reloading=false;updateHud()},1700)}
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;const touchUI=document.querySelector('#touch');
 document.querySelector('#begin').onclick=()=>{document.querySelector('#start').style.display='none';if(isTouch){touchUI.style.display='block';locked=true}else{renderer.domElement.requestPointerLock?.();locked=true}};
