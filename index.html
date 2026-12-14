@@ -101,7 +101,7 @@ for(const x of [-30,0,30]){
    stairTreads.push(box(1.55,.18,.62,wood,sx,rise,sz,0,a));
   }
   const off=side*5.05;
-  box(1.8,.18,.8,sand,x-Math.sin(a)*off,1.38,z+Math.cos(a)*off,0,a);
+  stairTreads.push(box(1.8,.18,.8,sand,x-Math.sin(a)*off,1.38,z+Math.cos(a)*off,0,a));
  }
 }
 // Barbed wire follows the outside of the rotated trench.
@@ -160,7 +160,7 @@ const solidColliders=collisionObjects.filter(o=>!stairSet.has(o)).map(object=>{
  object.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(object);
  return {object,bounds};
-});
+}).filter(c=>c.bounds.max.y>.18);
 const stairBounds=stairTreads.map(object=>{
  object.updateMatrixWorld(true);
  return {object,bounds:new THREE.Box3().setFromObject(object)};
