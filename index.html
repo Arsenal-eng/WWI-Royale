@@ -48,7 +48,7 @@ function cyl(rt,rb,h,m,x,y,z,seg=7){const o=new THREE.Mesh(new THREE.CylinderGeo
 function ground(w,d,m,x=0,z=0,ry=0){const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);o.rotation.set(-Math.PI/2,ry,0);o.position.set(x,-.16,z);o.receiveShadow=true;scene.add(o)}
 ground(180,180,dirt,0,-35);
 // uneven battlefield mounds
-for(let i=0;i<95;i++){let x=(Math.random()-.5)*100,z=-Math.random()*110-5;let o=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*3,0),i%3?earth:grass);o.position.set(x,-.35+Math.random()*.25,z);o.scale.y=.25+Math.random()*.25;o.rotation.set(Math.random(),Math.random(),Math.random());o.receiveShadow=true;scene.add(o)}
+for(let i=0;i<95;i++){let x=(Math.random()-.5)*100,z=-Math.random()*110-5;let o=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*3,0),i%3?earth:grass);o.position.set(x,-.35+Math.random()*.25,z);o.scale.y=.25+Math.random()*.25;o.rotation.set(Math.random(),Math.random(),Math.random());o.receiveShadow=true;scene.add(o);collisionObjects.push(o)}
 // Curved trench: a shallow sweeping arc instead of a ruler-straight line.
 // The local X axis follows the trench; local Z spans its width.
 const trenchCenter=x=>-20+.006*x*x;
