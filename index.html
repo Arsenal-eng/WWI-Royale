@@ -257,7 +257,53 @@ function nearestTarget(s){
  return best&&bestD<170?best:null;
 }
 function updateBattleFlags(now){for(const f of armyFlags){f.mesh.rotation.y=Math.sin(now*.001+f.phase)*.035}}
+// Ten AI aircraft: British RFC biplanes and German monoplanes.
+const aircraft=[];
+const planeMats={british:mat(0x68734f),german:mat(0x777b70),wood:mat(0x72583d),dark:mat(0x302b25),blue:mat(0x263e68),white:mat(0xd8d0b8),red:mat(0x9b302b),cross:mat(0x242522)};
+function addPlanePart(group,geometry,material,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;group.add(o);return o}
+function makeAircraft(side,index){
+ const g=new THREE.Group(),m=planeMats,body=side==='british'?m.british:m.german;
+ addPlanePart(g,new THREE.CylinderGeometry(.19,.27,3.35,8),body,0,0,0,Math.PI/2);
+ addPlanePart(g,new THREE.ConeGeometry(.22,.62,8),m.wood,0,0,-1.92,-Math.PI/2);
+ addPlanePart(g,new THREE.BoxGeometry(1.55,.09,.58),body,0,.03,1.35);
+ addPlanePart(g,new THREE.BoxGeometry(.12,.48,.48),body,0,.24,1.42);
+ if(side==='british'){
+  addPlanePart(g,new THREE.BoxGeometry(5.15,.12,.82),body,0,.43,-.12);
+  addPlanePart(g,new THREE.BoxGeometry(4.65,.11,.72),body,0,-.43,.05);
+  for(const x of [-1.65,1.65]){addPlanePart(g,new THREE.CylinderGeometry(.035,.035,.9,5),m.wood,x,0,-.12,0,0,.12);addPlanePart(g,new THREE.CylinderGeometry(.035,.035,.9,5),m.wood,x,0,.28,0,0,-.12)}
+  for(const x of [-1.35,1.35]){addPlanePart(g,new THREE.CylinderGeometry(.22,.22,.025,12),m.blue,x,.505,-.12,Math.PI/2);addPlanePart(g,new THREE.CylinderGeometry(.135,.135,.03,12),m.white,x,.525,-.12,Math.PI/2);addPlanePart(g,new THREE.CylinderGeometry(.075,.075,.035,12),m.red,x,.545,-.12,Math.PI/2)}
+ }else{
+  addPlanePart(g,new THREE.BoxGeometry(4.5,.12,.95),body,0,.08,-.05);
+  for(const x of [-1.35,1.35]){addPlanePart(g,new THREE.BoxGeometry(.22,.025,.42),m.cross,x,.15,-.05);addPlanePart(g,new THREE.BoxGeometry(.42,.025,.12),m.cross,x,.15,-.05)}
+ }
+ addPlanePart(g,new THREE.BoxGeometry(.12,.055,.95),m.wood,0,.42,-.15);
+ const prop=new THREE.Group();prop.position.set(0,0,-2.2);g.add(prop);
+ addPlanePart(prop,new THREE.BoxGeometry(.09,1.35,.07),m.dark,0,0,0);
+ addPlanePart(prop,new THREE.BoxGeometry(1.35,.09,.07),m.dark,0,0,0);
+ for(const x of [-.42,.42]){addPlanePart(g,new THREE.CylinderGeometry(.035,.045,.58,5),m.wood,x,-.48,-.45);const wheel=addPlanePart(g,new THREE.CylinderGeometry(.16,.16,.09,8),m.dark,x,-.76,-.45,0,0,Math.PI/2)}
+ g.position.set((index-2)*11,side==='british'?19+index%3*1.5:21+index%3*1.2,side==='british'?-28-index*5:-112-index*5);scene.add(g);
+ aircraft.push({isAircraft:true,side,index,group:g,prop,alive:true,hp:100,fire:.5+Math.random(),yaw:side==='british'?0:Math.PI,groundFire:1+Math.random(),phase:Math.random()*6.28});
+}
+for(let i=0;i<5;i++){makeAircraft('british',i);makeAircraft('german',i)}
+function nearestEnemyAircraft(a){let best=null,bestD=1e9;for(const p of aircraft){if(!p.alive||p.side===a.side)continue;const d=p.group.position.distanceTo(a.group.position);if(d<bestD){best=p;bestD=d}}return best}
+function nearestGroundTarget(a){let best=null,bestD=1e9;const p=a.group.position;for(const s of battleSoldiers){if(!s.alive||s.side===a.side)continue;const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<bestD){best=s;bestD=d}}return best&&bestD<52?best:null}
+function updateAircraft(dt,now){
+ for(const a of aircraft){if(!a.alive)continue;const pos=a.group.position,enemy=nearestEnemyAircraft(a);let tx,tz,ty;
+  if(enemy){tx=enemy.group.position.x;tz=enemy.group.position.z;ty=enemy.group.position.y+Math.sin(now*.001+a.phase)*2}
+  else{tx=Math.sin(now*.00025+a.phase)*48;tz=a.side==='british'?-95:-55;ty=20+Math.sin(now*.001+a.phase)*3}
+  const dx=tx-pos.x,dz=tz-pos.z,dist=Math.hypot(dx,dz),desired=Math.atan2(dx,-dz),turn=Math.atan2(Math.sin(desired-a.yaw),Math.cos(desired-a.yaw));
+  a.yaw+=THREE.MathUtils.clamp(turn,-1.15*dt,1.15*dt);const speed=enemy?19:14;
+  pos.x+=Math.sin(a.yaw)*speed*dt;pos.z-=Math.cos(a.yaw)*speed*dt;pos.y+=THREE.MathUtils.clamp(ty-pos.y,-7*dt,7*dt);
+  pos.x=THREE.MathUtils.clamp(pos.x,-75,75);pos.z=THREE.MathUtils.clamp(pos.z,-174,-5);
+  a.group.rotation.set(THREE.MathUtils.clamp(-turn*.65,-.55,.55),a.yaw,Math.sin(now*.0018+a.phase)*.025);a.prop.rotation.z+=dt*28;
+  a.fire-=dt;a.groundFire-=dt;
+  if(enemy&&dist<48&&a.fire<=0){a.fire=.22+Math.random()*.22;const from=pos.clone().add(new THREE.Vector3(Math.sin(a.yaw)*1.6,0,-Math.cos(a.yaw)*1.6));spawnBullet(from,enemy.group.position.clone(),enemy,12)}
+  const groundTarget=nearestGroundTarget(a);
+  if(groundTarget&&a.groundFire<=0){a.groundFire=1.05+Math.random()*.75;spawnBullet(pos.clone().add(new THREE.Vector3(0,-.25,0)),new THREE.Vector3(groundTarget.x,1.05,groundTarget.z),groundTarget,13)}
+ }
+}
 function updateBattle(dt,now){
+ updateAircraft(dt,now);
  for(const s of battleSoldiers){
   if(!s.alive)continue;
   s.fire-=dt;s.walk+=dt*(s.isMG?1.5:2.6);
@@ -287,7 +333,7 @@ function updateBattle(dt,now){
   if(b.life<=0){b.active=false;continue}
   const hitPoint=new THREE.Vector3();
   if(b.target==='player'){const center=camera.position.clone().add(new THREE.Vector3(0,-.25,0));const seg=to.clone().sub(from),den=seg.lengthSq(),t=den?THREE.MathUtils.clamp(center.clone().sub(from).dot(seg)/den,0,1):0;seg.multiplyScalar(t).add(from);if(seg.distanceTo(center)<.85){if(locked&&!dead)damage(b.damage);b.active=false}}
-  else if(b.target&&b.target.alive){const center=new THREE.Vector3(b.target.x,1.05,b.target.z),seg=to.clone().sub(from),den=seg.lengthSq(),t=den?THREE.MathUtils.clamp(center.clone().sub(from).dot(seg)/den,0,1):0;seg.multiplyScalar(t).add(from);if(seg.distanceTo(center)<.9){b.target.hp-=b.damage;if(b.target.hp<=0){b.target.alive=false;if(b.playerShot)toast('ВРАГ УСТРАНЁН')}else if(b.playerShot)toast('ПОПАДАНИЕ');b.active=false}}
+  else if(b.target&&b.target.isAircraft&&b.target.alive){const center=b.target.group.position,seg=to.clone().sub(from),den=seg.lengthSq(),t=den?THREE.MathUtils.clamp(center.clone().sub(from).dot(seg)/den,0,1):0;seg.multiplyScalar(t).add(from);if(seg.distanceTo(center)<1.7){b.target.hp-=b.damage;if(b.target.hp<=0){b.target.alive=false;b.target.group.visible=false}b.active=false}}else if(b.target&&b.target.alive){const center=new THREE.Vector3(b.target.x,1.05,b.target.z),seg=to.clone().sub(from),den=seg.lengthSq(),t=den?THREE.MathUtils.clamp(center.clone().sub(from).dot(seg)/den,0,1):0;seg.multiplyScalar(t).add(from);if(seg.distanceTo(center)<.9){b.target.hp-=b.damage;if(b.target.hp<=0){b.target.alive=false;if(b.playerShot)toast('ВРАГ УСТРАНЁН')}else if(b.playerShot)toast('ПОПАДАНИЕ');b.active=false}}
   b.pos.copy(to);
  }
  for(let i=0;i<bullets.length;i++){const b=bullets[i];if(!b.active){hideInstance(bulletMesh,i);continue}dummy.position.copy(b.pos);dummy.scale.set(.12,.12,.65);dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),b.vel.clone().normalize());dummy.updateMatrix();bulletMesh.setMatrixAt(i,dummy.matrix)}
