@@ -89,6 +89,8 @@ for(let x=-42;x<44;x+=12){
 }
 box(3.2,2.2,1.2,darkwood,-40,.8,trenchCenter(-40));
 box(2.5,1.7,.15,wood,-40,.75,trenchCenter(-40)+.65);
+// Stair treads are walkable collision surfaces, handled by the player step-up solver.
+const stairTreads=[];
 // Six stairways climb out of the curved parapets; each stair is aligned to the local tangent.
 for(const x of [-30,0,30]){
  const z=trenchCenter(x),a=trenchAngle(x);
@@ -96,7 +98,7 @@ for(const x of [-30,0,30]){
   for(let i=0;i<8;i++){
    const rise=.17+i*.17,off=side*(.72+i*.55);
    const sx=x-Math.sin(a)*off,sz=z+Math.cos(a)*off;
-   box(1.55,.18,.62,wood,sx,rise,sz,0,a);
+   stairTreads.push(box(1.55,.18,.62,wood,sx,rise,sz,0,a));
   }
   const off=side*5.05;
   box(1.8,.18,.8,sand,x-Math.sin(a)*off,1.38,z+Math.cos(a)*off,0,a);
@@ -120,6 +122,49 @@ for(let i=0;i<24;i++){let x=(Math.random()-.5)*48,z=-Math.random()*90-5;let r=1+
 for(let i=0;i<28;i++){let x=(Math.random()-.5)*75,z=-Math.random()*105-5;if(Math.abs(x)<8) x+=x<0?-13:13;let h=3+Math.random()*5;cyl(.22,.42,h,wood,x,h/2-.2,z,6);let branch=cyl(.08,.2,2.8,darkwood,x+1,h*.7,z,5);branch.rotation.z=-.65;for(let j=0;j<3;j++){let limb=cyl(.06,.1,1.6,darkwood,x-1+j*.8,h*.7-j*.25,z+.4,5);limb.rotation.z=1.1+j*.2}}
 // distant ruined silhouettes
 for(let i=0;i<12;i++){let x=(Math.random()-.5)*90,z=-90-Math.random()*40;box(4+Math.random()*5,4+Math.random()*7,2,stone,x,2,z);box(1,2,2,darkwood,x+1,1,z+1.1)}
+// Scattered battlefield cover: crates, supply barrels, timber and wreckage.
+const crateMats=[mat(0x5b4933),mat(0x756044),mat(0x494638)];
+const barrelMat=mat(0x49483b),wreckMat=mat(0x3e382e);
+for(let i=0;i<34;i++){
+ let x=(Math.random()-.5)*145,z=-34-Math.random()*132;
+ if(Math.hypot(x,z+20)<14)z-=18;
+ const w=.85+Math.random()*.65,h=.75+Math.random()*.6,d=.8+Math.random()*.7;
+ const c=box(w,h,d,crateMats[i%crateMats.length],x,h/2-.12,z,0,(Math.random()-.5)*.5);
+ if(i%3===0)box(w*.92,.07,d*.92,darkwood,x,h-.1,z,0,c.rotation.y);
+}
+for(let i=0;i<24;i++){
+ let x=(Math.random()-.5)*145,z=-32-Math.random()*138;
+ if(Math.hypot(x,z+20)<14)z-=18;
+ const h=.8+Math.random()*.55;
+ cyl(.38,.38,h,barrelMat,x,h/2-.12,z,9);
+ // Raised barrel hoops also have collision through the cylinder helper.
+ for(const y of [.22,h-.28]){const hoop=cyl(.395,.395,.055,metal,x,y,z,9);hoop.rotation.x=Math.PI/2}
+}
+for(let i=0;i<20;i++){
+ let x=(Math.random()-.5)*145,z=-30-Math.random()*140;
+ if(Math.hypot(x,z+20)<14)z-=18;
+ const len=2.2+Math.random()*3.8;
+ const log=cyl(.16,.2,len,wreckMat,x,.12,z,7);
+ log.rotation.z=(Math.random()-.5)*.18;log.rotation.x=Math.PI/2+(Math.random()-.5)*.22;
+}
+for(let i=0;i<12;i++){
+ let x=(Math.random()-.5)*135,z=-42-Math.random()*118;
+ if(Math.hypot(x,z+20)<16)z-=20;
+ const base=box(2.4,.45,1.35,darkwood,x,.1,z,0,(Math.random()-.5)*.8);
+ box(2.15,.18,.22,wood,x,.42,z-.35,0,base.rotation.y);
+ box(2.15,.18,.22,wood,x,.42,z+.35,0,base.rotation.y);
+}
+// Build static world-space collision bounds once; no expensive geometry tests per frame.
+const stairSet=new Set(stairTreads);
+const solidColliders=collisionObjects.filter(o=>!stairSet.has(o)).map(object=>{
+ object.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(object);
+ return {object,bounds};
+});
+const stairBounds=stairTreads.map(object=>{
+ object.updateMatrixWorld(true);
+ return {object,bounds:new THREE.Box3().setFromObject(object)};
+});
 // Battlefield army: 70 British and 110 German soldiers, rendered with instancing for mobile performance.
 const battleSoldiers=[];
 const armyMaterials={
@@ -425,8 +470,37 @@ document.addEventListener('pointerlockchange',()=>locked=document.pointerLockEle
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(e.code==='KeyC'&&!e.repeat)setStance('crouch');if(e.code==='KeyZ'&&!e.repeat)setStance('prone')});document.addEventListener('keyup',e=>keys[e.code]=false);document.addEventListener('mousedown',e=>{if(e.button===0)shoot()});
 document.addEventListener('mousemove',e=>{if(!locked||dead)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.45,Math.min(1.45,camera.rotation.x))});
 let last=performance.now(),bob=0;
+let playerFloorY=0;
+function playerBlockedAt(x,z,floorY){
+ const radius=.34,playerTop=floorY+1.58;
+ for(const c of solidColliders){
+  const b=c.bounds;
+  if(b.max.y<floorY+.04||b.min.y>playerTop)continue;
+  if(x+radius<=b.min.x||x-radius>=b.max.x||z+radius<=b.min.z||z-radius>=b.max.z)continue;
+  const px=THREE.MathUtils.clamp(x,b.min.x,b.max.x),pz=THREE.MathUtils.clamp(z,b.min.z,b.max.z);
+  if((x-px)*(x-px)+(z-pz)*(z-pz)<radius*radius)return true;
+ }
+ return false;
+}
+function stairFloorAt(x,z,currentFloor){
+ let floor=0;
+ for(const c of stairBounds){
+  const b=c.bounds,top=b.max.y;
+  if(top>currentFloor+.31||top<currentFloor-.26)continue;
+  if(x+.22<b.min.x||x-.22>b.max.x||z+.22<b.min.z||z-.22>b.max.z)continue;
+  floor=Math.max(floor,top+.015);
+ }
+ return floor;
+}
+function movePlayer(dx,dz){
+ let nx=camera.position.x+dx,nz=camera.position.z;
+ if(!playerBlockedAt(nx,nz,playerFloorY))camera.position.x=nx;
+ nx=camera.position.x;nz=camera.position.z+dz;
+ if(!playerBlockedAt(nx,nz,playerFloorY))camera.position.z=nz;
+ playerFloorY=stairFloorAt(camera.position.x,camera.position.z,playerFloorY);
+}
 function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;shotCooldown=Math.max(0,shotCooldown-dt);playerFlash=Math.max(0,playerFlash-dt);playerMuzzleFlash.visible=playerFlash>0;rifleKick=Math.max(0,rifleKick-dt*7);reloadMotion=Math.max(0,reloadMotion-dt*.72);boltGroup.position.z=-.16*reloadMotion;weapon.rotation.x=-.04-.16*rifleKick+.10*reloadMotion;weapon.rotation.z=-.025-.045*reloadMotion;weapon.position.z=.10*rifleKick;weapon.position.y=-.02+.035*reloadMotion;
-if(locked&&!dead){let speed=(keys.ShiftLeft&&stance==='stand'?6:3.5)*stanceSpeeds[stance];let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joyY,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joyX;let dir=new THREE.Vector3(s,0,-f);if(dir.lengthSq()){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camera.rotation.y);camera.position.addScaledVector(dir,speed*dt);bob+=dt*(keys.ShiftLeft?13:9)}camera.position.x=THREE.MathUtils.clamp(camera.position.x,-82,82);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-170,8);camera.position.y=THREE.MathUtils.lerp(camera.position.y,stanceHeights[stance],Math.min(1,dt*9))+Math.sin(bob)*.012;weapon.position.y=-.02+(stance==='prone'?.12:stance==='crouch'?.05:0)+Math.sin(bob)*.008+.035*reloadMotion;
+if(locked&&!dead){let speed=(keys.ShiftLeft&&stance==='stand'?6:3.5)*stanceSpeeds[stance];let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joyY,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joyX;let dir=new THREE.Vector3(s,0,-f);if(dir.lengthSq()){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camera.rotation.y);movePlayer(dir.x*speed*dt,dir.z*speed*dt);bob+=dt*(keys.ShiftLeft?13:9)}camera.position.x=THREE.MathUtils.clamp(camera.position.x,-82,82);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-170,8);camera.position.y=THREE.MathUtils.lerp(camera.position.y,playerFloorY+stanceHeights[stance],Math.min(1,dt*9))+Math.sin(bob)*.012;weapon.position.y=-.02+(stance==='prone'?.12:stance==='crouch'?.05:0)+Math.sin(bob)*.008+.035*reloadMotion;
 updateBattle(dt,now);
 }
 updateBattleFlags(now);renderer.render(scene,camera)}
