@@ -36,70 +36,76 @@ button:hover{background:#917b55}
 <div id="hud"><div id="top">B.E.F. · ALSACE FRONT · 17 FEB 1916</div><div id="cross">+</div><div id="hint">УДЕРЖИВАЙТЕ ОКОП</div><div id="health"><b>HEALTH <span id="hp">100</span>%</b><div id="bar"><div id="fill"></div></div></div><div id="ammo"><span id="rounds">10</span> / <span id="reserve">50</span><small>LEE-ENFIELD · .303</small></div><div id="toast"></div></div><div id="damage"></div><div id="touch"><div id="look"></div><div id="stick"><div id="nub"></div></div><div id="stance"><button id="crouch">CROUCH</button><button id="prone">PRONE</button></div><div id="fire">FIRE</div><div id="reload">RELOAD</div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ba39a);scene.fog=new THREE.FogExp2(0x9ba39a,.022);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ba39a);scene.fog=new THREE.FogExp2(0x9ba39a,.010);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,220);camera.position.set(0,1.68,-20);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdce3df,0x51483a,2.0));const sun=new THREE.DirectionalLight(0xffe6c2,2.2);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
 const mat=(c,r=.95)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const dirt=mat(0x514b3c),mud=mat(0x393a31),earth=mat(0x665b46),sand=mat(0x93866a),wood=mat(0x514333),darkwood=mat(0x302a22),metal=mat(0x343b3b,.55),cloth=mat(0x4c5546),khaki=mat(0x66684d),stone=mat(0x77766b),grass=mat(0x62684b);
-function box(w,h,d,m,x,y,z,rz=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.z=rz;o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
-function cyl(rt,rb,h,m,x,y,z,seg=7){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),m);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o}
-function ground(w,d,m,x=0,z=0){const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);o.rotation.x=-Math.PI/2;o.position.set(x,-.16,z);o.receiveShadow=true;scene.add(o)}
+const collisionObjects=[];
+function box(w,h,d,m,x,y,z,rz=0,ry=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.set(0,ry,rz);o.castShadow=true;o.receiveShadow=true;scene.add(o);collisionObjects.push(o);return o}
+function cyl(rt,rb,h,m,x,y,z,seg=7){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),m);o.position.set(x,y,z);o.castShadow=true;scene.add(o);collisionObjects.push(o);return o}
+function ground(w,d,m,x=0,z=0,ry=0){const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);o.rotation.set(-Math.PI/2,ry,0);o.position.set(x,-.16,z);o.receiveShadow=true;scene.add(o);collisionObjects.push(o)}
 ground(180,180,dirt,0,-35);
 // uneven battlefield mounds
 for(let i=0;i<95;i++){let x=(Math.random()-.5)*100,z=-Math.random()*110-5;let o=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*3,0),i%3?earth:grass);o.position.set(x,-.35+Math.random()*.25,z);o.scale.y=.25+Math.random()*.25;o.rotation.set(Math.random(),Math.random(),Math.random());o.receiveShadow=true;scene.add(o)}
-// Trench rotated 90 degrees: long axis now runs west-east (X axis).
-// The player starts inside it, facing the German line to the north (-Z).
-ground(95,8,mud,0,-20);
-box(95,.55,8,dirt,0,-.05,-20);
-// Broken earthen parapets leave three stair exits on each side.
-for(const side of [-1,1]){
- const z=-20+side*5.1;
- for(const [a,b] of [[-47,-31.5],[-28.5,-1.5],[1.5,28.5],[31.5,47]]){
-  const len=b-a;box(len,1.7,2.4,earth,(a+b)/2,.35,z);
- }
-}
-// Sandbags along both parapets, with clear gaps for the stairs.
-for(let x=-46;x<47;x+=2.1){
- if([-30,0,30].some(c=>Math.abs(x-c)<2.2))continue;
+// Curved trench: a shallow sweeping arc instead of a ruler-straight line.
+// The local X axis follows the trench; local Z spans its width.
+const trenchCenter=x=>-20+.006*x*x;
+const trenchAngle=x=>-Math.atan(.012*x);
+function trenchBox(w,h,d,m,x,y,z){return box(w,h,d,m,x,y,z,0,trenchAngle(x))}
+function trenchGround(w,d,m,x,z){return ground(w,d,m,x,z,trenchAngle(x))}
+for(let x=-46;x<46;x+=3.4){
+ const len=3.55, z=trenchCenter(x), a=trenchAngle(x);
+ trenchGround(len,8,mud,x,z);
+ trenchBox(len,.55,8,dirt,x,-.05,z);
  for(const side of [-1,1]){
-  const z=-20+side*4.25;
-  box(1.8,.55,.55,sand,x,.78,z,Math.random()*.08);
-  if(Math.random()>.35)box(1.9,.12,.65,earth,x,1.1,z+side*.2);
+  const off=side*5.1, wx=x-Math.sin(a)*off,wz=z+Math.cos(a)*off;
+  trenchBox(len,1.7,2.4,earth,wx,.35,wz);
  }
 }
-// Timber revetments and duckboards, aligned with the new trench axis.
-for(let x=-45;x<46;x+=8){
- box(.35,.22,8,wood,x,1.32,-20);
- box(.45,.45,.25,darkwood,x,1.08,-23.65);
- box(.45,.45,.25,darkwood,x,1.08,-16.35);
+// Sandbags follow the curve, leaving three broad stair openings on each side.
+for(let x=-45;x<46;x+=2.1){
+ if([-30,0,30].some(v=>Math.abs(x-v)<2.2))continue;
+ const z=trenchCenter(x),a=trenchAngle(x);
+ for(const side of [-1,1]){
+  const off=side*4.25,wx=x-Math.sin(a)*off,wz=z+Math.cos(a)*off;
+  box(1.8,.55,.55,sand,wx,.78,wz,0,a);
+  if(Math.random()>.35)box(1.9,.12,.65,earth,wx-Math.sin(a)*side*.2,1.1,wz+Math.cos(a)*side*.2,0,a);
+ }
 }
-for(let x=-46;x<47;x+=1.1)box(.8,.12,2.8,wood,x,.03,-20);
-// Support frames run across the trench.
+// Duckboards and timber revetments follow the curved floor.
+for(let x=-45;x<46;x+=1.1){
+ const z=trenchCenter(x),a=trenchAngle(x);
+ box(.8,.12,2.8,wood,x,.03,z,0,a);
+}
 for(let x=-42;x<44;x+=12){
+ const z=trenchCenter(x),a=trenchAngle(x);
  for(const side of [-1,1]){
-  box(.25,2,.25,darkwood,x,.45,-20+side*3.65);
-  box(7,.25,.25,wood,x,1.35,-20+side*3.65);
+  const off=side*3.65,wx=x-Math.sin(a)*off,wz=z+Math.cos(a)*off;
+  box(.25,2,.25,darkwood,wx,.45,wz,0,a);
+  box(7,.25,.25,wood,wx,1.35,wz,0,a);
  }
 }
-box(3.2,2.2,1.2,darkwood,-40,.8,-20);
-box(2.5,1.7,.15,wood,-40,.75,-19.35);
-// Six wooden stairways climb out over the parapets.
+box(3.2,2.2,1.2,darkwood,-40,.8,trenchCenter(-40));
+box(2.5,1.7,.15,wood,-40,.75,trenchCenter(-40)+.65);
+// Six stairways climb out of the curved parapets; each stair is aligned to the local tangent.
 for(const x of [-30,0,30]){
+ const z=trenchCenter(x),a=trenchAngle(x);
  for(const side of [-1,1]){
   for(let i=0;i<8;i++){
-   const rise=.17+i*.17,stepZ=-20+side*(.72+i*.55);
-   box(1.55,.18,.62,wood,x,rise,stepZ);
-   // Small side stringers keep the stair assembly visually coherent.
-   if(i===0||i===7)box(.16,.2,.7,darkwood,x+(i===0?-.78:.78),rise,stepZ);
+   const rise=.17+i*.17,off=side*(.72+i*.55);
+   const sx=x-Math.sin(a)*off,sz=z+Math.cos(a)*off;
+   box(1.55,.18,.62,wood,sx,rise,sz,0,a);
   }
-  box(1.8,.18,.8,sand,x,1.38,-20+side*5.05);
+  const off=side*5.05;
+  box(1.8,.18,.8,sand,x-Math.sin(a)*off,1.38,z+Math.cos(a)*off,0,a);
  }
 }
 // Barbed wire follows the outside of the rotated trench.
 for(let x=-46;x<47;x+=9){
  for(let side of [-1,1]){
-  const z=-20+side*7.5;
+  const z=trenchCenter(x)+side*7.5;
   cyl(.06,.06,3,wood,x,.9,z);
   cyl(.06,.06,3,wood,x+2,.9,z);
   for(const y of [.5,1.1,1.7]){
@@ -157,7 +163,7 @@ for(let i=0;i<70;i++){
 for(let i=0;i<110;i++){
  const row=Math.floor(i/22),col=i%22;
  const x=(col-10.5)*1.85+(Math.random()-.5)*1.1;
- const z=-34-row*7.2+(Math.random()-.5)*2.8;
+ const z=-76-row*8.5+(Math.random()-.5)*3.2;
  makeSoldier('german',i,x,z,[10,32,54,76,98].includes(i));
 }
 const armyFlags=[];
@@ -181,7 +187,7 @@ function addFlag(kind,x,z){
  armyFlags.push({mesh:clothFlag,phase:Math.random()*6.28});
 }
 addFlag('british',-10,-9);addFlag('british',12,-18);
-addFlag('german',-15,-43);addFlag('german',16,-52);
+addFlag('german',-18,-88);addFlag('german',18,-103);
 // Distinct machine-gun positions with tripod, receiver, cooling jacket and crew.
 const machineGuns=[];
 function addMachineGun(side,x,z){
@@ -194,7 +200,7 @@ function addMachineGun(side,x,z){
  group.position.set(x,0,z);if(side==='german')group.rotation.y=Math.PI;scene.add(group);machineGuns.push({group,side,x,z,fire:.5+Math.random()*1.5});
 }
 for(const p of [[-12,-12],[12,-22],[-7,-28]])addMachineGun('british',p[0],p[1]);
-for(const p of [[-18,-40],[0,-50],[18,-58]])addMachineGun('german',p[0],p[1]);
+for(const p of [[-18,-82],[0,-96],[18,-110]])addMachineGun('german',p[0],p[1]);
 // Pooled visible projectiles and muzzle flashes. Reuse instances instead of creating meshes every shot.
 const bulletCapacity=150;
 const bulletMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(.035,5,4),new THREE.MeshBasicMaterial({color:0xffd18a}),bulletCapacity);bulletMesh.frustumCulled=false;scene.add(bulletMesh);
@@ -277,7 +283,7 @@ function updateBattle(dt,now){
    if(candidates.length){candidates.sort((a,b)=>Math.hypot(a.x-gun.x,a.z-gun.z)-Math.hypot(b.x-gun.x,b.z-gun.z));const t=candidates[0];const from=new THREE.Vector3(gun.x,1.15,gun.z-.9);spawnBullet(from,new THREE.Vector3(t.x,1,t.z),t,12)}
   }
  }
- for(const b of bullets){if(!b.active)continue;b.pos.addScaledVector(b.vel,dt);b.life-=dt;
+ for(const b of bullets){if(!b.active)continue;const step=b.vel.clone().multiplyScalar(dt),stepLen=step.length();if(stepLen>0){ray.set(b.pos,step.clone().normalize());ray.far=stepLen;if(ray.intersectObjects(collisionObjects,false).length){b.active=false;continue}}b.pos.add(step);b.life-=dt;
   if(b.life<=0){b.active=false;continue}
   if(b.target==='player'&&b.pos.distanceTo(camera.position)<.65){if(locked&&!dead)damage(b.damage);b.active=false}
   else if(b.target&&b.target!=='player'&&b.target.alive&&b.pos.distanceTo(new THREE.Vector3(b.target.x,1.05,b.target.z))<.65){b.target.hp-=b.damage;if(b.target.hp<=0){b.target.alive=false;if(b.playerShot)toast('ВРАГ УСТРАНЁН')}else if(b.playerShot)toast('ПОПАДАНИЕ');b.active=false}
@@ -348,7 +354,7 @@ const hpEl=document.querySelector('#hp'),fill=document.querySelector('#fill'),am
 function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;setTimeout(()=>toastEl.style.opacity=0,1200)}
 function updateHud(){hpEl.textContent=hp;fill.style.width=hp+'%';ammoEl.textContent=ammo;reserveEl.textContent=reserve}
 function damage(n){hp=Math.max(0,hp-n);updateHud();const d=document.querySelector('#damage');d.style.opacity=.32;setTimeout(()=>d.style.opacity=0,130);if(!hp){dead=true;document.querySelector('#start').style.display='grid';document.querySelector('.panel').innerHTML='<h1>YOU ARE WOUNDED</h1><div class="sub">ALSACE · 1915</div><p>Санитары унесли вас с передовой. Война продолжается.</p><button onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>'}}
-function shoot(){if(!locked||dead||reloading||shotCooldown>0)return;if(ammo<=0){toast('ПЕРЕЗАРЯДИТЕ ВИНТОВКУ');return}ammo--;shotCooldown=.48;updateHud();rifleKick=1;playerFlash=.075;const origin=camera.position.clone(),dir=new THREE.Vector3();camera.getWorldDirection(dir);let best=null,bestT=90;for(const s of battleSoldiers){if(!s.alive||s.side!=='german')continue;const center=new THREE.Vector3(s.x,1.12,s.z);const rel=center.sub(origin);const t=rel.dot(dir);if(t>0&&t<bestT){const miss=rel.addScaledVector(dir,-t).length();if(miss<.62){best=s;bestT=t}}}const muzzle=origin.clone().addScaledVector(dir,.85).add(new THREE.Vector3(.18,-.16,0));const aim=best?new THREE.Vector3(best.x,1.1,best.z):origin.clone().addScaledVector(dir,70);spawnBullet(muzzle,aim,best,35,true)}
+function shoot(){if(!locked||dead||reloading||shotCooldown>0)return;if(ammo<=0){toast('ПЕРЕЗАРЯДИТЕ ВИНТОВКУ');return}ammo--;shotCooldown=.48;updateHud();rifleKick=1;playerFlash=.075;const origin=camera.position.clone(),dir=new THREE.Vector3();camera.getWorldDirection(dir);ray.set(origin,dir);ray.far=90;const coverHit=ray.intersectObjects(collisionObjects,false)[0];let best=null,bestT=coverHit?coverHit.distance:90;for(const s of battleSoldiers){if(!s.alive||s.side!=='german')continue;const center=new THREE.Vector3(s.x,1.12,s.z);const rel=center.sub(origin);const t=rel.dot(dir);if(t>0&&t<bestT){const miss=rel.addScaledVector(dir,-t).length();if(miss<.62){best=s;bestT=t}}}const muzzle=origin.clone().addScaledVector(dir,.85).add(new THREE.Vector3(.18,-.16,0));const aim=best?new THREE.Vector3(best.x,1.1,best.z):origin.clone().addScaledVector(dir,70);spawnBullet(muzzle,aim,best,35,true)}
 function reload(){if(reloading||ammo===10||reserve<=0||dead)return;reloading=true;reloadMotion=1;toast('ПЕРЕЗАРЯДКА...');setTimeout(()=>{let n=Math.min(10-ammo,reserve);ammo+=n;reserve-=n;reloading=false;updateHud()},1700)}
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;const touchUI=document.querySelector('#touch');
 document.querySelector('#begin').onclick=()=>{document.querySelector('#start').style.display='none';if(isTouch){touchUI.style.display='block';locked=true}else{renderer.domElement.requestPointerLock?.();locked=true}};
