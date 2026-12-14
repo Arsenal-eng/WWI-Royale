@@ -33,7 +33,7 @@ button:hover{background:#917b55}
 </head>
 <body>
 <div id="start"><div class="panel"><h1>THE GREAT WAR</h1><div class="sub">ALSACE · WESTERN FRONT</div><p>Вы рядовой Томас Уокер, британский экспедиционный корпус. Французский участок фронта. 70 британцев удерживают линию против 110 немецких солдат. Ваша задача — выжить и помочь удержать передовую.</p><p><b>WASD</b> — движение · <b>мышь</b> — обзор · <b>ЛКМ</b> — выстрел · <b>R</b> — перезарядка · <b>Shift</b> — бег · <b>C</b> — присесть · <b>Z</b> — лечь</p><button id="begin">ВСТУПИТЬ В БОЙ</button><p style="font-size:11px;color:#a9a18f">На телефоне: левый круг — движение, свайп справа — обзор, FIRE — выстрел, RELOAD — перезарядка, CROUCH/PRONE — стойка.</p></div></div>
-<div id="hud"><div id="top">B.E.F. · ALSACE FRONT · 17 FEB 1915</div><div id="cross">+</div><div id="hint">УДЕРЖИВАЙТЕ ОКОП</div><div id="health"><b>HEALTH <span id="hp">100</span>%</b><div id="bar"><div id="fill"></div></div></div><div id="ammo"><span id="rounds">10</span> / <span id="reserve">50</span><small>LEE-ENFIELD · .303</small></div><div id="toast"></div></div><div id="damage"></div><div id="touch"><div id="look"></div><div id="stick"><div id="nub"></div></div><div id="stance"><button id="crouch">CROUCH</button><button id="prone">PRONE</button></div><div id="fire">FIRE</div><div id="reload">RELOAD</div></div>
+<div id="hud"><div id="top">B.E.F. · ALSACE FRONT · 17 FEB 1916</div><div id="cross">+</div><div id="hint">УДЕРЖИВАЙТЕ ОКОП</div><div id="health"><b>HEALTH <span id="hp">100</span>%</b><div id="bar"><div id="fill"></div></div></div><div id="ammo"><span id="rounds">10</span> / <span id="reserve">50</span><small>LEE-ENFIELD · .303</small></div><div id="toast"></div></div><div id="damage"></div><div id="touch"><div id="look"></div><div id="stick"><div id="nub"></div></div><div id="stance"><button id="crouch">CROUCH</button><button id="prone">PRONE</button></div><div id="fire">FIRE</div><div id="reload">RELOAD</div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ba39a);scene.fog=new THREE.FogExp2(0x9ba39a,.022);
@@ -124,7 +124,7 @@ function flagTexture(kind){
   q.fillStyle='#fff';q.fillRect(104,0,48,160);q.fillRect(0,56,256,48);
   q.fillStyle='#b22c32';q.fillRect(116,0,24,160);q.fillRect(0,68,256,24);
  }else{
-  q.fillStyle='#151515';q.fillRect(0,0,256,53);q.fillStyle='#c52b2b';q.fillRect(0,53,256,54);q.fillStyle='#e2bd42';q.fillRect(0,107,256,53);
+  q.fillStyle='#171717';q.fillRect(0,0,256,53);q.fillStyle='#e7e2d3';q.fillRect(0,53,256,54);q.fillStyle='#b3222d';q.fillRect(0,107,256,53);
  }
  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
@@ -145,7 +145,7 @@ function addMachineGun(side,x,z){
  const shield=new THREE.Mesh(new THREE.BoxGeometry(.58,.55,.055),m.metal);shield.position.set(0,1.28,.05);group.add(shield);
  for(const sideX of [-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,1.15,5),m.leather);leg.position.set(sideX*.32,.5,.1);leg.rotation.z=sideX*.28;group.add(leg)}
  const rear=new THREE.Mesh(new THREE.CylinderGeometry(.025,.03,.95,5),m.leather);rear.position.set(0,.48,.43);rear.rotation.x=-.3;group.add(rear);
- group.position.set(x,0,z);scene.add(group);machineGuns.push({group,side,x,z,fire:.5+Math.random()*1.5});
+ group.position.set(x,0,z);if(side==='german')group.rotation.y=Math.PI;scene.add(group);machineGuns.push({group,side,x,z,fire:.5+Math.random()*1.5});
 }
 for(const p of [[-12,-12],[12,-22],[-7,-28]])addMachineGun('british',p[0],p[1]);
 for(const p of [[-18,-40],[0,-50],[18,-58]])addMachineGun('german',p[0],p[1]);
@@ -187,8 +187,8 @@ function updateArmyMatrices(side,now){
   set('legR',s.x+.13,.39,s.z,1,1,1,-walk*.55,yaw,0);
   set('armL',s.x-.3,1.03+bob,s.z-.02,.85,1,.85,-walk*.3,yaw,0);
   set('armR',s.x+.3,1.03+bob,s.z-.02,.85,1,.85,walk*.3,yaw,0);
-  set('rifle',s.x+.17,1.13+bob,s.z-.43,.9,.85,1,0,yaw,0);
-  set('barrel',s.x+.17,1.14+bob,s.z-.91,1,1,1,Math.PI/2,yaw,0);
+  set('rifle',s.x+.17,1.13+bob,s.z-.43,s.isMG?0:.9,s.isMG?0:.85,s.isMG?0:1,0,yaw,0);
+  set('barrel',s.x+.17,1.14+bob,s.z-.91,s.isMG?0:1,s.isMG?0:1,s.isMG?0:1,Math.PI/2,yaw,0);
   set('helmet',s.x,1.77+bob,s.z,1,1,1,0,yaw,0);
   set('helmetExtra',s.x,side==='british'?1.69+bob:1.94+bob,s.z,1,1,1,0,yaw,0);
   set('badge',s.x-.19,1.28+bob,s.z-.16,.75,.55,.5,0,yaw,0);
@@ -204,7 +204,8 @@ function nearestTarget(s){
  }
  return best&&bestD<48?best:null;
 }
-function updateBattleFlags(now){for(const f of armyFlags){f.mesh.rotation.y=Math.sin(now*.001+f.phase)*.035}}\nfunction updateBattle(dt,now){
+function updateBattleFlags(now){for(const f of armyFlags){f.mesh.rotation.y=Math.sin(now*.001+f.phase)*.035}}
+function updateBattle(dt,now){
  for(const s of battleSoldiers){
   if(!s.alive)continue;
   s.fire-=dt;s.walk+=dt*(s.isMG?1.5:2.6);
@@ -295,13 +296,13 @@ gunBox(weapon,.035,.035,.26,steel,.08,-.075,-2.02);
 const slingMat=new THREE.MeshStandardMaterial({color:0x393126,roughness:.95});
 const sling=part(weapon,new THREE.TorusGeometry(.22,.018,6,24,Math.PI),slingMat,.08,-.39,-1.58,Math.PI/2,0,0);sling.scale.set(1,1.9,1);
 weapon.position.set(.0,-.02,0);weapon.rotation.x=-.04;weapon.rotation.y=-.025;
-let rifleKick=0,reloadMotion=0;
+let rifleKick=0,reloadMotion=0,playerFlash=0;const playerMuzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),new THREE.MeshBasicMaterial({color:0xffc15a}));playerMuzzleFlash.position.set(.08,-.015,-2.82);playerMuzzleFlash.visible=false;weapon.add(playerMuzzleFlash);
 let hp=100,ammo=10,reserve=50,reloading=false,dead=false,locked=false,shotCooldown=0;const keys={};const ray=new THREE.Raycaster();
 const hpEl=document.querySelector('#hp'),fill=document.querySelector('#fill'),ammoEl=document.querySelector('#rounds'),reserveEl=document.querySelector('#reserve'),toastEl=document.querySelector('#toast');
 function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;setTimeout(()=>toastEl.style.opacity=0,1200)}
 function updateHud(){hpEl.textContent=hp;fill.style.width=hp+'%';ammoEl.textContent=ammo;reserveEl.textContent=reserve}
 function damage(n){hp=Math.max(0,hp-n);updateHud();const d=document.querySelector('#damage');d.style.opacity=.32;setTimeout(()=>d.style.opacity=0,130);if(!hp){dead=true;document.querySelector('#start').style.display='grid';document.querySelector('.panel').innerHTML='<h1>YOU ARE WOUNDED</h1><div class="sub">ALSACE · 1915</div><p>Санитары унесли вас с передовой. Война продолжается.</p><button onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>'}}
-function shoot(){if(!locked||dead||reloading||shotCooldown>0)return;if(ammo<=0){toast('ПЕРЕЗАРЯДИТЕ ВИНТОВКУ');return}ammo--;shotCooldown=.48;updateHud();rifleKick=1;const origin=camera.position.clone(),dir=new THREE.Vector3();camera.getWorldDirection(dir);let best=null,bestT=90;for(const s of battleSoldiers){if(!s.alive||s.side!=='german')continue;const center=new THREE.Vector3(s.x,1.12,s.z);const rel=center.sub(origin);const t=rel.dot(dir);if(t>0&&t<bestT){const miss=rel.addScaledVector(dir,-t).length();if(miss<.62){best=s;bestT=t}}}if(best){best.hp--;if(best.hp<=0){best.alive=false;toast('ВРАГ УСТРАНЁН')}else toast('ПОПАДАНИЕ')}}
+function shoot(){if(!locked||dead||reloading||shotCooldown>0)return;if(ammo<=0){toast('ПЕРЕЗАРЯДИТЕ ВИНТОВКУ');return}ammo--;shotCooldown=.48;updateHud();rifleKick=1;playerFlash=.075;const origin=camera.position.clone(),dir=new THREE.Vector3();camera.getWorldDirection(dir);let best=null,bestT=90;for(const s of battleSoldiers){if(!s.alive||s.side!=='german')continue;const center=new THREE.Vector3(s.x,1.12,s.z);const rel=center.sub(origin);const t=rel.dot(dir);if(t>0&&t<bestT){const miss=rel.addScaledVector(dir,-t).length();if(miss<.62){best=s;bestT=t}}}const muzzle=origin.clone().addScaledVector(dir,.85).add(new THREE.Vector3(.18,-.16,0));const aim=best?new THREE.Vector3(best.x,1.1,best.z):origin.clone().addScaledVector(dir,70);spawnBullet(muzzle,aim,best,1);if(best){best.hp--;if(best.hp<=0){best.alive=false;toast('ВРАГ УСТРАНЁН')}else toast('ПОПАДАНИЕ')}}
 function reload(){if(reloading||ammo===10||reserve<=0||dead)return;reloading=true;reloadMotion=1;toast('ПЕРЕЗАРЯДКА...');setTimeout(()=>{let n=Math.min(10-ammo,reserve);ammo+=n;reserve-=n;reloading=false;updateHud()},1700)}
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;const touchUI=document.querySelector('#touch');
 document.querySelector('#begin').onclick=()=>{document.querySelector('#start').style.display='none';if(isTouch){touchUI.style.display='block';locked=true}else{renderer.domElement.requestPointerLock?.();locked=true}};
@@ -324,7 +325,7 @@ document.addEventListener('pointerlockchange',()=>locked=document.pointerLockEle
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(e.code==='KeyC'&&!e.repeat)setStance('crouch');if(e.code==='KeyZ'&&!e.repeat)setStance('prone')});document.addEventListener('keyup',e=>keys[e.code]=false);document.addEventListener('mousedown',e=>{if(e.button===0)shoot()});
 document.addEventListener('mousemove',e=>{if(!locked||dead)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.45,Math.min(1.45,camera.rotation.x))});
 let last=performance.now(),bob=0;
-function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;shotCooldown=Math.max(0,shotCooldown-dt);rifleKick=Math.max(0,rifleKick-dt*7);reloadMotion=Math.max(0,reloadMotion-dt*.72);boltGroup.position.z=-.16*reloadMotion;weapon.rotation.x=-.04-.16*rifleKick+.10*reloadMotion;weapon.rotation.z=-.025-.045*reloadMotion;weapon.position.z=.10*rifleKick;weapon.position.y=-.02+.035*reloadMotion;
+function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;shotCooldown=Math.max(0,shotCooldown-dt);playerFlash=Math.max(0,playerFlash-dt);playerMuzzleFlash.visible=playerFlash>0;rifleKick=Math.max(0,rifleKick-dt*7);reloadMotion=Math.max(0,reloadMotion-dt*.72);boltGroup.position.z=-.16*reloadMotion;weapon.rotation.x=-.04-.16*rifleKick+.10*reloadMotion;weapon.rotation.z=-.025-.045*reloadMotion;weapon.position.z=.10*rifleKick;weapon.position.y=-.02+.035*reloadMotion;
 if(locked&&!dead){let speed=(keys.ShiftLeft&&stance==='stand'?6:3.5)*stanceSpeeds[stance];let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joyY,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joyX;let dir=new THREE.Vector3(s,0,-f);if(dir.lengthSq()){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camera.rotation.y);camera.position.addScaledVector(dir,speed*dt);bob+=dt*(keys.ShiftLeft?13:9)}camera.position.x=THREE.MathUtils.clamp(camera.position.x,-3.25,3.25);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-79,9);camera.position.y=THREE.MathUtils.lerp(camera.position.y,stanceHeights[stance],Math.min(1,dt*9))+Math.sin(bob)*.012;weapon.position.y=-.02+(stance==='prone'?.12:stance==='crouch'?.05:0)+Math.sin(bob)*.008+.035*reloadMotion;
 updateBattle(dt,now);
 }
